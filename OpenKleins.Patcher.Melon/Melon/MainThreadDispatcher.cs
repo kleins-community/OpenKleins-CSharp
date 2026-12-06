@@ -32,13 +32,14 @@ namespace OpenKleins.Patcher.Modules
 
         public static void Stop()
         {
-            if (!running)
+            var wasRunning = running;
+            running = false;
+            if (wasRunning)
             {
-                return;
+                MelonEvents.OnUpdate.Unsubscribe(Pump);
             }
 
-            running = false;
-            MelonEvents.OnUpdate.Unsubscribe(Pump);
+            while (Queue.TryDequeue(out _)) ;
         }
 
         public static bool Post(Action action)
