@@ -25,7 +25,7 @@ namespace OpenKleins.Patcher
             {
                 Port = port,
                 DataDirectory = dataDirectory,
-                Channel = "steam"
+                Channel = "bingkolo"
             };
 
             var writer = new ServerLogWriter(
