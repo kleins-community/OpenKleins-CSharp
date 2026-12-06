@@ -1,0 +1,62 @@
+name: Build Launcher
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version written to assemblies
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: [self-hosted, windows, x64]
+    timeout-minutes: 45
+    env:
+      STAGING: ${{ github.workspace }}/../staging/${{ github.run_id }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          clean: true
+
+      - name: Resolve version
+        id: version
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:INPUT_VERSION.TrimStart('v')
+          if ([string]::IsNullOrWhiteSpace($version)) {
+            throw 'Version is empty.'
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Prepare staging
+        shell: pwsh
+        run: |
+          Remove-Item "$env:STAGING\launcher" -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path "$env:STAGING\launcher" | Out-Null
+
+      - name: Publish launcher
+        shell: pwsh
+        run: |
+          dotnet publish OpenKleins.Launcher\OpenKleins.Launcher.csproj `
+            -c Release -f net10.0-windows -r win-x64 `
+            -p:Version=${{ steps.version.outputs.version }} `
+            -o "$env:STAGING\launcher"
+
+      - name: Verify launcher output
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:STAGING 'launcher\OpenKleins.Launcher.exe'
+          if (-not (Test-Path $exe)) {
+            throw "Launcher output missing: $exe"
+          }
+          Get-Item $exe | Select-Object FullName, Length
+

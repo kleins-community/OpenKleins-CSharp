@@ -1,0 +1,62 @@
+name: Build Server
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version written to assemblies
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: [self-hosted, windows, x64]
+    timeout-minutes: 45
+    env:
+      STAGING: ${{ github.workspace }}/../staging/${{ github.run_id }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          clean: true
+
+      - name: Resolve version
+        id: version
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:INPUT_VERSION.TrimStart('v')
+          if ([string]::IsNullOrWhiteSpace($version)) {
+            throw 'Version is empty.'
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Prepare staging
+        shell: pwsh
+        run: |
+          Remove-Item "$env:STAGING\server" -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path "$env:STAGING\server" | Out-Null
+
+      - name: Publish server
+        shell: pwsh
+        run: |
+          dotnet publish OpenKleins.Server\OpenKleins.Server.csproj `
+            -c Release -f net10.0 -r win-x64 `
+            -p:Version=${{ steps.version.outputs.version }} `
+            -o "$env:STAGING\server"
+
+      - name: Verify server output
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:STAGING 'server\OpenKleins.Server.exe'
+          if (-not (Test-Path $exe)) {
+            throw "Server output missing: $exe"
+          }
+          Get-Item $exe | Select-Object FullName, Length
+

@@ -1,0 +1,72 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Reject fork pull requests
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        run: exit 1
+
+      - name: Resolve build version
+        id: version
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            echo "version=0.0.0-pr.${{ github.event.pull_request.number }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=0.0.0-ci.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          fi
+
+  server:
+    needs: prepare
+    uses: ./.github/workflows/build-server.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+
+  launcher:
+    needs: prepare
+    uses: ./.github/workflows/build-launcher.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+
+  bepinex:
+    needs: prepare
+    uses: ./.github/workflows/build-patcher-bepinex.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+
+  lemon:
+    needs: prepare
+    uses: ./.github/workflows/build-patcher-lemon.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+
+  packages:
+    needs: [server, launcher, bepinex, lemon]
+    uses: ./.github/workflows/build-packages.yml
+
+  cleanup:
+    needs: [server, launcher, bepinex, lemon, packages]
+    if: always()
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - name: Remove staging
+        shell: pwsh
+        run: Remove-Item "${{ github.workspace }}/../staging/${{ github.run_id }}" -Recurse -Force -ErrorAction SilentlyContinue
+

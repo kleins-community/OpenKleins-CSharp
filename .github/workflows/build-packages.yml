@@ -1,0 +1,183 @@
+name: Build Packages
+
+on:
+  workflow_call:
+    inputs:
+      upload:
+        description: Upload final package files for a hosted publish job
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: [self-hosted, windows, x64]
+    timeout-minutes: 30
+    env:
+      STAGING: ${{ github.workspace }}/../staging/${{ github.run_id }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          clean: true
+
+      - name: Prepare staging
+        shell: pwsh
+        run: |
+          Remove-Item "$env:STAGING\pkg", "$env:STAGING\artifacts" -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path "$env:STAGING\pkg", "$env:STAGING\artifacts" | Out-Null
+
+      - name: Package Windows launcher
+        shell: pwsh
+        run: |
+          $staging = $env:STAGING
+          $workspace = $env:GITHUB_WORKSPACE
+          $loader = Join-Path $workspace 'loader'
+          $win = Join-Path $staging 'pkg\windows-launcher'
+
+          function Copy-Contents([string]$source, [string]$destination) {
+            New-Item -ItemType Directory -Force -Path $destination | Out-Null
+            Get-ChildItem -LiteralPath $source -Force | Copy-Item -Destination $destination -Recurse -Force
+          }
+
+          New-Item -ItemType Directory -Force -Path $win | Out-Null
+          Copy-Contents (Join-Path $staging 'launcher') $win
+          Copy-Contents (Join-Path $staging 'server') (Join-Path $win 'server')
+          Copy-Contents $loader (Join-Path $win 'loader')
+          Copy-Contents (Join-Path $staging 'bepinex') (Join-Path $win 'plugin')
+          Copy-Item (Join-Path $workspace 'README.md') $win -Force
+          Copy-Item (Join-Path $workspace 'NOTICE.md') $win -Force
+          Copy-Item (Join-Path $workspace 'THIRD-PARTY-NOTICES.md') $win -Force
+          Copy-Item (Join-Path $workspace 'licenses') (Join-Path $win 'licenses') -Recurse -Force
+
+      - name: Package BepInEx
+        shell: pwsh
+        run: |
+          $staging = $env:STAGING
+          $workspace = $env:GITHUB_WORKSPACE
+          $loader = Join-Path $workspace 'loader'
+          $bep = Join-Path $staging 'pkg\patcher-BepInEx'
+
+          function Copy-Contents([string]$source, [string]$destination) {
+            New-Item -ItemType Directory -Force -Path $destination | Out-Null
+            Get-ChildItem -LiteralPath $source -Force | Copy-Item -Destination $destination -Recurse -Force
+          }
+
+          New-Item -ItemType Directory -Force -Path $bep | Out-Null
+          Copy-Contents (Join-Path $loader 'BepInEx') (Join-Path $bep 'BepInEx')
+          Copy-Contents (Join-Path $loader 'dotnet') (Join-Path $bep 'dotnet')
+          foreach ($file in @('winhttp.dll', 'doorstop_config.ini', '.doorstop_version', 'changelog.txt')) {
+            Copy-Item (Join-Path $loader $file) $bep -Force
+          }
+          Copy-Contents (Join-Path $staging 'bepinex') (Join-Path $bep 'BepInEx\plugins\OpenKleins')
+          Copy-Item (Join-Path $workspace 'NOTICE.md') $bep -Force
+          Copy-Item (Join-Path $workspace 'THIRD-PARTY-NOTICES.md') $bep -Force
+          Copy-Item (Join-Path $workspace 'licenses') (Join-Path $bep 'licenses') -Recurse -Force
+
+      - name: Package Lemon
+        shell: pwsh
+        run: |
+          $staging = $env:STAGING
+          $rawLemon = Join-Path $staging 'lemon'
+          $lemon = Join-Path $staging 'pkg\patcher-Lemon'
+          $mods = Join-Path $lemon 'Mods\OpenKleins'
+
+          function Copy-Contents([string]$source, [string]$destination) {
+            New-Item -ItemType Directory -Force -Path $destination | Out-Null
+            Get-ChildItem -LiteralPath $source -Force | Copy-Item -Destination $destination -Recurse -Force
+          }
+
+          New-Item -ItemType Directory -Force -Path $mods | Out-Null
+          Copy-Item (Join-Path $rawLemon 'OpenKleins.Patcher.Melon.dll') $mods -Force
+          if (Test-Path (Join-Path $rawLemon 'OpenKleins.Patcher.Melon.deps.json')) {
+            Copy-Item (Join-Path $rawLemon 'OpenKleins.Patcher.Melon.deps.json') $mods -Force
+          }
+          Copy-Contents (Join-Path $rawLemon 'lua') (Join-Path $mods 'lua')
+
+      - name: Package Android libraries
+        shell: pwsh
+        run: |
+          $staging = $env:STAGING
+          $rawLemon = Join-Path $staging 'lemon'
+          $userLibs = Join-Path $staging 'pkg\patcher-android-lib\UserLibs'
+
+          New-Item -ItemType Directory -Force -Path $userLibs | Out-Null
+          Get-ChildItem $rawLemon -File -Filter *.dll |
+            Where-Object { $_.Name -ne 'OpenKleins.Patcher.Melon.dll' } |
+            Copy-Item -Destination $userLibs -Force
+
+      - name: Create archives
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+          $staging = $env:STAGING
+          $out = Join-Path $staging 'artifacts'
+          $packages = @{
+            'windows-launcher' = 'windows-launcher.zip'
+            'patcher-BepInEx' = 'patcher-BepInEx.zip'
+            'patcher-Lemon' = 'patcher-Lemon.zip'
+            'patcher-android-lib' = 'patcher-android-lib.zip'
+          }
+
+          foreach ($name in $packages.Keys) {
+            $source = Join-Path $staging "pkg\$name"
+            $destination = Join-Path $out $packages[$name]
+            [System.IO.Compression.ZipFile]::CreateFromDirectory(
+              $source,
+              $destination,
+              [System.IO.Compression.CompressionLevel]::Optimal,
+              $false)
+          }
+
+      - name: Generate checksums
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:STAGING 'artifacts'
+          $checksums = foreach ($zip in Get-ChildItem $out -File -Filter *.zip | Sort-Object Name) {
+            $hash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash
+            "$hash  $($zip.Name)"
+          }
+          $checksums | Set-Content (Join-Path $out 'checksums.txt') -Encoding ascii
+
+      - name: Verify packages
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:STAGING 'artifacts'
+          $expected = @(
+            'windows-launcher.zip',
+            'patcher-BepInEx.zip',
+            'patcher-Lemon.zip',
+            'patcher-android-lib.zip',
+            'checksums.txt'
+          )
+          foreach ($name in $expected) {
+            $path = Join-Path $out $name
+            if (-not (Test-Path $path)) {
+              throw "Package output missing: $path"
+            }
+          }
+          Get-ChildItem $out -File | Select-Object Name, Length
+
+      - name: Stage packages for upload
+        if: inputs.upload
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:GITHUB_WORKSPACE 'artifacts'
+          Remove-Item $target -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $target | Out-Null
+          Copy-Item "$env:STAGING\artifacts\*" $target -Force
+
+      - name: Upload packages
+        if: inputs.upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: ${{ github.workspace }}/artifacts
+          if-no-files-found: error
+          retention-days: 2
+

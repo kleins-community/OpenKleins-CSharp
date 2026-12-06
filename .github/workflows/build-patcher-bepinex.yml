@@ -1,0 +1,70 @@
+name: Build BepInEx Patcher
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version written to assemblies
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: [self-hosted, windows, x64]
+    timeout-minutes: 30
+    env:
+      STAGING: ${{ github.workspace }}/../staging/${{ github.run_id }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          clean: true
+
+      - name: Resolve version
+        id: version
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:INPUT_VERSION.TrimStart('v')
+          if ([string]::IsNullOrWhiteSpace($version)) {
+            throw 'Version is empty.'
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Build patcher
+        shell: pwsh
+        run: |
+          dotnet build OpenKleins.Patcher\OpenKleins.Patcher.csproj `
+            -c Release `
+            -p:Version=${{ steps.version.outputs.version }} `
+            -p:ReferenceGameDir="$env:OPENKLEINS_REFERENCE_GAME"
+
+      - name: Stage patcher
+        shell: pwsh
+        run: |
+          $source = 'OpenKleins.Patcher\bin\Release\netstandard2.1'
+          $destination = Join-Path $env:STAGING 'bepinex'
+          Remove-Item $destination -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $destination | Out-Null
+          Get-ChildItem -LiteralPath $source -Force | Copy-Item -Destination $destination -Recurse -Force
+
+      - name: Verify patcher output
+        shell: pwsh
+        run: |
+          $dll = Join-Path $env:STAGING 'bepinex\OpenKleins.Patcher.dll'
+          $lua = Join-Path $env:STAGING 'bepinex\lua\patches'
+          if (-not (Test-Path $dll)) {
+            throw "Patcher output missing: $dll"
+          }
+          if (-not (Test-Path $lua)) {
+            throw "Lua patches missing: $lua"
+          }
+          Get-Item $dll | Select-Object FullName, Length
+          (Get-ChildItem $lua -Filter *.lua).Count
+
