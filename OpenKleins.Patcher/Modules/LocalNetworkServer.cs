@@ -317,7 +317,7 @@ namespace OpenKleins.Patcher.Modules
                     var text = File.ReadAllText(path);
                     if (!string.IsNullOrWhiteSpace(text))
                     {
-                        updateDescription = text;
+                        updateDescription = WrapUpdateManifest(text);
                         return updateDescription;
                     }
 
@@ -347,7 +347,7 @@ namespace OpenKleins.Patcher.Modules
                         var text = reader.ReadToEnd();
                         if (!string.IsNullOrWhiteSpace(text))
                         {
-                            updateDescription = text;
+                            updateDescription = WrapUpdateManifest(text);
                             return updateDescription;
                         }
 
@@ -370,6 +370,20 @@ namespace OpenKleins.Patcher.Modules
 
             Log?.Error("[LocalServer] Android DescriptionFile.json unavailable; cannot serve update description.");
             return "{\"code\":500,\"msg\":\"DescriptionFile.json not found\",\"data\":null}";
+        }
+
+        /// <summary>
+        /// 将 Android 的原始 DescriptionFile.json 包装成平台接口统一的 code/msg/data 响应
+        /// </summary>
+        private static string WrapUpdateManifest(string manifest)
+        {
+            var trimmed = manifest.TrimStart();
+            if (trimmed.StartsWith("{\"code\"", StringComparison.Ordinal))
+            {
+                return manifest;
+            }
+
+            return "{\"code\":0,\"msg\":\"ok\",\"data\":" + manifest + "}";
         }
 
         internal static string BuildPlatformConfig()
