@@ -1,56 +1,53 @@
 # OpenKleins-CSharp
 
-适用于环行旅舍的本地服务端、运行时补丁和安装器，目前仅支持 Steam 版本
-
-> [!NOTE]
-> 本项目受 [AkiharaHoshina](https://github.com/AkiharaHoshina) 的 OpenKleins 启发制作
->
-> 不使用 AGPL-3.0 许可证是因为我个人讨厌这个许可证，当然若是有人拿我这个项目去营利，我就改成 ARR :(
+适用于环行旅舍的本地服务端、运行时补丁和安装器
 
 ## 为什么创建这个项目?
 
-原项目对我个人来说有些难以分析，且我不是很喜欢对游戏的侵入式修改，因此开发了这个项目
+本项目受 [AkiharaHoshina](https://github.com/AkiharaHoshina) 的 OpenKleins 启发制作，
+原项目对我来说有些难以分析，且我不是很喜欢侵入式修改，因此开发了这个项目
 
-### 与原项目相比具有的优势
+### 与原项目相比具有的特点
 
-- 本项目只安装 BepInEx 与插件，不修改游戏本体文件
-- 项目使用 .NET 10 + NativeAOT, 不依赖 Python
-- 项目架构较为清晰，划分为 Patcher, Client, Server, Model, Launcher, Tests
+- 不替换游戏二进制文件，资源包或 Lua 文件
+- 支持 Linux 和 Android (实验性)
 - 运行时 Lua 补丁由公共库和补丁基类统一管理生命周期
+- 统一发布服务端和客户端补丁
 
 ### 仍然存在的问题
 
-- 只测试过 Steam 版本，我没有官服客户端，无法测试是否兼容
-- 项目本身依赖的 BepInEX 不兼容 Android 和 MacOS
+- 只在 Windows 上测试过 Steam 版本，暂未测试官服客户端
+- Linux 是实验性的，需要 Proton 以运行游戏
+- Android 需要完整游戏资源包，仅安装 APK 通常不足以运行
 - 商店，舍友招募，物资，贸区，餐区，往期活动和每日签到暂未实现
 
 ## 架构图
 
 ```mermaid
 flowchart TB
-    subgraph Shared["Shared"]
-        Model["OpenKleins.Model"]
+    subgraph Patcher["OpenKleins.Patcher"]
+        BepInEx["BepInEx<br/>(Windows)"]
+        Melon["MelonLoader<br/>(Android)"]
+        Runtime["PatcherRuntime"]
+        
+
+        BepInEx --> Runtime
+        Melon --> Runtime
     end
 
-    subgraph GameProcess["Game Process"]
-        Kleins["Kleins<br/>Original Game"]
-        Patcher["OpenKleins.Patcher"]
-        Client["OpenKleins.Client"]
-        Patcher <-->|"hooks / game signals"| Kleins
-        Patcher <-->|"commands / callbacks"| Client
-    end
+    Game["Kleins<br/>Original Game"]
+    Runtime <-->|"Harmony / Lua"| Game
 
-    subgraph ServerProcess["Server Process"]
-        Server["OpenKleins.Server"]
-    end
+    Client["OpenKleins.Client"]
+    Runtime <-->|"commands / callbacks"| Client
 
-    Launcher["OpenKleins.Launcher"]
+    Server["OpenKleins.Server"]
+    Model["OpenKleins.Model"]
 
-    Client -->|"uses"| Model
-    Server -->|"uses"| Model
-    Client <-->|"MessagePack / LiteNetLib"| Server
-    Launcher -->|"installs"| Patcher
-    Launcher -->|"starts"| Server
+    Melon -->|"create"| Server
+    Client -->|"connect"| Server
+    Client -->|"use"| Model
+    Server -->|"use"| Model
 ```
 
 ## 构建
@@ -60,24 +57,21 @@ $env:OPENKLEINS_REFERENCE_GAME = '<Windows 客户端目录，包含 BepInEx\inte
 $env:MELON_LOADER_REFERENCE = '<包含 MelonLoader.dll 的目录>'
 $env:OPENKLEINS_ANDROID_INTEROP = '<Android Il2Cpp interop 目录>'
 
-dotnet publish OpenKleins.Server\OpenKleins.Server.csproj -c Release -r win-x64
+dotnet publish OpenKleins.Server\OpenKleins.Server.csproj -c Release -f net10.0 -r win-x64
+dotnet publish OpenKleins.Launcher\OpenKleins.Launcher.csproj -c Release -f net10.0-windows -r win-x64
 dotnet build OpenKleins.Patcher.Melon\OpenKleins.Patcher.Melon.csproj -c Release
 dotnet build OpenKleins.Patcher\OpenKleins.Patcher.csproj -c Release
 ```
 
-## 安装
+## 安装与卸载
 
-运行启动器，按提示选择游戏目录，启动器会完成：
-
-- 安装或更新 BepInEx
-- 安装或更新插件和客户端
-- 检查游戏目录
-- 启动本地服务端
+- [安装说明](https://github.com/kleins-community/OpenKleins-CSharp/wiki/Installation)
+- [卸载说明](https://github.com/kleins-community/OpenKleins-CSharp/wiki/Uninstallation)
 
 ## 许可证
 
 本项目采用 GPL-3.0 许可证授权
 
-游戏内容、第三方组件和原项目归属说明见 [NOTICE.md](NOTICE.md)
+游戏内容和原项目归属说明见 [NOTICE.md](NOTICE.md)
 
-第三方版权、许可证和上游链接见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
+第三方组件见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
