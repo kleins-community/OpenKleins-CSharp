@@ -13,7 +13,7 @@ namespace OpenKleins.Patcher.Modules
         /// </summary>
         /// <param name="harmony">用于执行补丁的 Harmony 实例</param>
         /// <returns>每个补丁类的安装结果集合</returns>
-        public static IReadOnlyList<PatchResult> Install(Harmony harmony, IPatcherLog log)
+        public static IReadOnlyList<PatchResult> Install(HarmonyLib.Harmony harmony, IPatcherLog log)
         {
             var results = new List<PatchResult>();
             foreach (var type in Discover())
@@ -42,7 +42,7 @@ namespace OpenKleins.Patcher.Modules
         /// 卸载全部已安装的补丁
         /// </summary>
         /// <param name="harmony">用于卸载补丁的 Harmony 实例</param>
-        public static void Uninstall(Harmony harmony, IPatcherLog log)
+        public static void Uninstall(HarmonyLib.Harmony harmony, IPatcherLog log)
         {
             harmony.UnpatchSelf();
             log.Info("[Hooks] uninstalled.");
@@ -51,7 +51,7 @@ namespace OpenKleins.Patcher.Modules
         private static IEnumerable<Type> Discover()
         {
             Type[] types;
-            try { types = typeof(PatcherPlugin).Assembly.GetTypes(); }
+            try { types = typeof(PatchRegistry).Assembly.GetTypes(); }
             catch (ReflectionTypeLoadException ex) { types = ex.Types.Where(t => t != null).ToArray()!; }
 
             return types
