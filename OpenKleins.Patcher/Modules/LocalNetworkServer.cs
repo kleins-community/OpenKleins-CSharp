@@ -256,11 +256,19 @@ namespace OpenKleins.Patcher.Modules
             }
 
             if (path.IndexOf("acc/api/acc/v1/thirdLogin", StringComparison.Ordinal) >= 0
-                || path.IndexOf("acc/api/acc/v1/login", StringComparison.Ordinal) >= 0)
+                || path.IndexOf("acc/api/acc/v1/login", StringComparison.Ordinal) >= 0
+                || path.IndexOf("acc/api/acc/v1/devicelogin", StringComparison.Ordinal) >= 0)
             {
                 return "{\"code\":0,\"msg\":\"ok\",\"data\":{"
                     + "\"userId\":20210204,\"token\":\"openkleins\","
                     + "\"logOffTime\":0,\"isVirtual\":0,\"index\":0}}";
+            }
+
+            if (path.IndexOf("idcard/v1/query", StringComparison.Ordinal) >= 0)
+            {
+                return "{\"code\":0,\"msg\":\"ok\",\"data\":{"
+                    + "\"status\":0,\"age\":18,\"birthDay\":\"2000-01-01\","
+                    + "\"pi\":0,\"idNum\":\"110101200001010000\"}}";
             }
 
             if (path.IndexOf("notice/api/notice/v1/getMaintainNotice", StringComparison.Ordinal) >= 0)
