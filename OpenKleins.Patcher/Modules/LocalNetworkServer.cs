@@ -1,3 +1,5 @@
+using System.IO.Compression;
+
 namespace OpenKleins.Patcher.Modules
 {
     /// <summary>
@@ -250,9 +252,7 @@ namespace OpenKleins.Patcher.Modules
             if (path.IndexOf("baseapi/v1/update", StringComparison.Ordinal) >= 0
                 || path.IndexOf("baseapi/v1/getResVer", StringComparison.Ordinal) >= 0)
             {
-                return "{\"code\":0,\"msg\":\"ok\",\"data\":{"
-                    + "\"updateType\":\"res\",\"updateList\":[],"
-                    + "\"resUrl\":\"http://127.0.0.1:10300/res/\",\"bin\":\"\"}}";
+                return GetUpdateDescription();
             }
 
             if (path.IndexOf("acc/api/acc/v1/thirdLogin", StringComparison.Ordinal) >= 0
@@ -274,6 +274,66 @@ namespace OpenKleins.Patcher.Modules
             }
 
             return "{\"code\":0,\"msg\":\"ok\",\"data\":{}}";
+        }
+
+        /// <summary>
+        /// 返回游戏自带的资源描述文件
+        /// </summary>
+        private static string? updateDescription;
+
+        internal static string GetUpdateDescription()
+        {
+            if (updateDescription != null)
+            {
+                return updateDescription;
+            }
+
+            // Windows / Linux
+            if (Application.platform != RuntimePlatform.Android)
+            {
+                updateDescription = "{\"code\":0,\"msg\":\"ok\",\"data\":{"
+                    + "\"updateType\":\"res\",\"updateList\":[],"
+                    + "\"resUrl\":\"http://127.0.0.1:10300/res/\",\"bin\":\"\"}}";
+                return updateDescription;
+            }
+
+            // Android
+            try
+            {
+                var path = Path.Combine(Application.persistentDataPath, "File_res", "DescriptionFile.json");
+                if (File.Exists(path))
+                {
+                    updateDescription = File.ReadAllText(path);
+                    return updateDescription;
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            try
+            {
+                var apk = Application.dataPath;
+                if (File.Exists(apk))
+                {
+                    using var stream = File.OpenRead(apk);
+                    using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+                    var entry = archive.GetEntry("assets/DescriptionFile.json");
+                    if (entry != null)
+                    {
+                        using var reader = new StreamReader(entry.Open());
+                        updateDescription = reader.ReadToEnd();
+                        return updateDescription;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            // 读不到时返回最小描述
+            updateDescription = "{\"os\":\"Android\",\"gameId\":1000,\"svnVersion\":0,\"channel\":\"bingkolo\",\"binVersion\":\"1.5.0\",\"files\":{}}";
+            return updateDescription;
         }
 
         internal static string BuildPlatformConfig()
