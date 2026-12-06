@@ -16,7 +16,10 @@ namespace OpenKleins.Patcher.Modules
         public LocalNetworkServer(IPatcherLog log)
         {
             this.log = log;
+            Log = log;
         }
+
+        internal static IPatcherLog? Log { get; private set; }
 
         public void Start()
         {
@@ -306,17 +309,28 @@ namespace OpenKleins.Patcher.Modules
             }
 
             // Android
-            try
+            var path = Path.Combine(Application.persistentDataPath, "File_res", "DescriptionFile.json");
+            if (File.Exists(path))
             {
-                var path = Path.Combine(Application.persistentDataPath, "File_res", "DescriptionFile.json");
-                if (File.Exists(path))
+                try
                 {
-                    updateDescription = File.ReadAllText(path);
-                    return updateDescription;
+                    var text = File.ReadAllText(path);
+                    if (!string.IsNullOrWhiteSpace(text))
+                    {
+                        updateDescription = text;
+                        return updateDescription;
+                    }
+
+                    Log?.Warn($"[LocalServer] DescriptionFile.json is empty: {LogFields.Quote(path)}.");
+                }
+                catch (Exception ex)
+                {
+                    Log?.Warn($"[LocalServer] read DescriptionFile.json failed: {LogFields.Quote(path)} {LogFields.Err(ex)}.");
                 }
             }
-            catch (Exception)
+            else
             {
+                Log?.Warn($"[LocalServer] DescriptionFile.json missing: {LogFields.Quote(path)}.");
             }
 
             try
@@ -330,18 +344,32 @@ namespace OpenKleins.Patcher.Modules
                     if (entry != null)
                     {
                         using var reader = new StreamReader(entry.Open());
-                        updateDescription = reader.ReadToEnd();
-                        return updateDescription;
+                        var text = reader.ReadToEnd();
+                        if (!string.IsNullOrWhiteSpace(text))
+                        {
+                            updateDescription = text;
+                            return updateDescription;
+                        }
+
+                        Log?.Warn("[LocalServer] APK DescriptionFile.json is empty.");
+                    }
+                    else
+                    {
+                        Log?.Warn("[LocalServer] APK DescriptionFile.json entry missing.");
                     }
                 }
+                else
+                {
+                    Log?.Warn($"[LocalServer] APK path missing: {LogFields.Quote(apk)}.");
+                }
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                Log?.Warn($"[LocalServer] read APK DescriptionFile.json failed: {LogFields.Err(ex)}.");
             }
 
-            // 读不到时返回最小描述
-            updateDescription = "{\"os\":\"Android\",\"gameId\":1000,\"svnVersion\":0,\"channel\":\"bingkolo\",\"binVersion\":\"1.5.0\",\"files\":{}}";
-            return updateDescription;
+            Log?.Error("[LocalServer] Android DescriptionFile.json unavailable; cannot serve update description.");
+            return "{\"code\":500,\"msg\":\"DescriptionFile.json not found\",\"data\":null}";
         }
 
         internal static string BuildPlatformConfig()
