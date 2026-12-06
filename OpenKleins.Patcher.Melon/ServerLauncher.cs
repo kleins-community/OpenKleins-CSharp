@@ -16,7 +16,7 @@ namespace OpenKleins.Patcher
         private IHost? host;
         private Task? monitor;
 
-        public void Start(int port)
+        public void Start(int port, Action<bool>? completed = null)
         {
             var dataDirectory = Path.Combine(MelonEnvironment.UserDataDirectory, "OpenKleins", "server");
             Directory.CreateDirectory(dataDirectory);
@@ -32,23 +32,56 @@ namespace OpenKleins.Patcher
                 localMode: true,
                 logDirectory: Path.Combine(dataDirectory, "logs", "server.log"));
 
-            host = ServerBootstrap.Build(options, includeConsoleInput: false, writer);
+            IHost built;
+            try
+            {
+                built = ServerBootstrap.Build(options, includeConsoleInput: false, writer);
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Error($"[Server] build failed: {ex}");
+                completed?.Invoke(false);
+                return;
+            }
 
-            host.StartAsync(CancellationToken.None).GetAwaiter().GetResult();
+            host = built;
 
-            var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
-            monitor = Task.Run(async () =>
+            Task.Run(async () =>
             {
                 try
                 {
-                    await Task.Delay(Timeout.InfiniteTimeSpan, lifetime.ApplicationStopping).ConfigureAwait(false);
+                    await built.StartAsync(CancellationToken.None).ConfigureAwait(false);
+
+                    var lifetime = built.Services.GetRequiredService<IHostApplicationLifetime>();
+                    monitor = Task.Run(async () =>
+                    {
+                        try
+                        {
+                            await Task.Delay(Timeout.InfiniteTimeSpan, lifetime.ApplicationStopping).ConfigureAwait(false);
+                        }
+                        catch (OperationCanceledException)
+                        {
+                        }
+
+                        try
+                        {
+                            await built.StopAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
+                        }
+                        catch (Exception ex)
+                        {
+                            MelonLogger.Warning($"[Server] stop after ApplicationStopping failed: {ex.Message}");
+                        }
+                    });
+
+                    MelonLogger.Msg($"[Server] listening on 127.0.0.1:{port}, data={dataDirectory}");
+                    completed?.Invoke(true);
                 }
-                catch (OperationCanceledException)
+                catch (Exception ex)
                 {
+                    MelonLogger.Error($"[Server] start failed: {ex}");
+                    completed?.Invoke(false);
                 }
             });
-
-            MelonLogger.Msg($"[Server] listening on 127.0.0.1:{port}, data={dataDirectory}");
         }
 
         public void Stop()

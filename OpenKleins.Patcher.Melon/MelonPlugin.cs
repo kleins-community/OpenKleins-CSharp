@@ -10,6 +10,7 @@ namespace OpenKleins.Patcher
     {
         private PatcherRuntime? runtime;
         private ServerLauncher? server;
+        private volatile bool unloading;
 
         public override void OnInitializeMelon()
         {
@@ -22,25 +23,52 @@ namespace OpenKleins.Patcher
             var version = typeof(MelonPlugin).Assembly.GetName().Version?.ToString(4) ?? "0.0.0.0";
             log.Info($"[Core] Plugin version: {version}, Server: {host.Value}:{port.Value}");
 
-            // 先启动服务端
+            // 异步启动服务端
+            MainThreadDispatcher.Start(log);
+
             try
             {
                 server = new ServerLauncher();
-                server.Start(port.Value);
+                server.Start(port.Value, started =>
+                {
+                    if (!started)
+                    {
+                        log.Error("[Server] embedded server failed to start. patcher runtime not started.");
+                        return;
+                    }
+
+                    if (unloading)
+                    {
+                        return;
+                    }
+
+                    if (!MainThreadDispatcher.Post(() =>
+                        {
+                            if (unloading)
+                            {
+                                return;
+                            }
+
+                            runtime = new PatcherRuntime(log, host.Value, port.Value);
+                            runtime.Start();
+                        }))
+                    {
+                        log.Error("[Server] failed to schedule patcher runtime on the main thread.");
+                    }
+                });
             }
             catch (Exception ex)
             {
                 MelonLogger.Error($"[Server] start failed: {ex}");
             }
-
-            runtime = new PatcherRuntime(log, host.Value, port.Value);
-            runtime.Start();
         }
 
         public override void OnDeinitializeMelon()
         {
+            unloading = true;
             runtime?.Stop();
             server?.Stop();
+            MainThreadDispatcher.Stop();
         }
     }
 }
