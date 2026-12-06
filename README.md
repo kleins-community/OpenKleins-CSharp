@@ -56,12 +56,13 @@ flowchart TB
 ## 构建
 
 ```powershell
-dotnet build OpenKleins.Client\OpenKleins.Client.csproj -c Release
-dotnet build OpenKleins.Server\OpenKleins.Server.csproj -c Release
-dotnet build OpenKleins.Launcher\OpenKleins.Launcher.csproj -c Release
+$env:OPENKLEINS_REFERENCE_GAME = '<Windows 客户端目录，包含 BepInEx\interop>'
+$env:MELON_LOADER_REFERENCE = '<包含 MelonLoader.dll 的目录>'
+$env:OPENKLEINS_ANDROID_INTEROP = '<Android Il2Cpp interop 目录>'
 
-# 完整解决方案还需要 Patcher 的 interop 引用
-dotnet build OpenKleins.sln -c Release -p:ReferenceGameDir=<客户端所在目录>
+dotnet publish OpenKleins.Server\OpenKleins.Server.csproj -c Release -r win-x64
+dotnet build OpenKleins.Patcher.Melon\OpenKleins.Patcher.Melon.csproj -c Release
+dotnet build OpenKleins.Patcher\OpenKleins.Patcher.csproj -c Release
 ```
 
 ## 安装

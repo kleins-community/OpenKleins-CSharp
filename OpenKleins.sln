@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenKleins.Server", "OpenKl
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenKleins.Patcher", "OpenKleins.Patcher\OpenKleins.Patcher.csproj", "{16E092E4-3993-4669-8280-B00093F1A209}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenKleins.Patcher.Melon", "OpenKleins.Patcher.Melon\OpenKleins.Patcher.Melon.csproj", "{602F9146-32D8-16B3-F4D7-0DE171CE4C7B}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenKleins.Tests", "OpenKleins.Tests\OpenKleins.Tests.csproj", "{4A131B1A-8EC9-4493-AE54-60EDA76DD977}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenKleins.Launcher", "OpenKleins.Launcher\OpenKleins.Launcher.csproj", "{72CBABAA-3C39-431B-94CB-61207B1901A1}"
@@ -102,6 +104,18 @@ Global
 		{72CBABAA-3C39-431B-94CB-61207B1901A1}.Release|x64.Build.0 = Release|Any CPU
 		{72CBABAA-3C39-431B-94CB-61207B1901A1}.Release|x86.ActiveCfg = Release|Any CPU
 		{72CBABAA-3C39-431B-94CB-61207B1901A1}.Release|x86.Build.0 = Release|Any CPU
+		{602F9146-32D8-16B3-F4D7-0DE171CE4C7B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{602F9146-32D8-16B3-F4D7-0DE171CE4C7B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{602F9146-32D8-16B3-F4D7-0DE171CE4C7B}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{602F9146-32D8-16B3-F4D7-0DE171CE4C7B}.Debug|x64.Build.0 = Debug|Any CPU
+		{602F9146-32D8-16B3-F4D7-0DE171CE4C7B}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{602F9146-32D8-16B3-F4D7-0DE171CE4C7B}.Debug|x86.Build.0 = Debug|Any CPU
+		{602F9146-32D8-16B3-F4D7-0DE171CE4C7B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{602F9146-32D8-16B3-F4D7-0DE171CE4C7B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{602F9146-32D8-16B3-F4D7-0DE171CE4C7B}.Release|x64.ActiveCfg = Release|Any CPU
+		{602F9146-32D8-16B3-F4D7-0DE171CE4C7B}.Release|x64.Build.0 = Release|Any CPU
+		{602F9146-32D8-16B3-F4D7-0DE171CE4C7B}.Release|x86.ActiveCfg = Release|Any CPU
+		{602F9146-32D8-16B3-F4D7-0DE171CE4C7B}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

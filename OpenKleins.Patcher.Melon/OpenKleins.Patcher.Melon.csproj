@@ -1,0 +1,98 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net8.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<LangVersion>latest</LangVersion>
+	</PropertyGroup>
+
+	<PropertyGroup>
+		<AssemblyName>OpenKleins.Patcher.Melon</AssemblyName>
+		<RootNamespace>OpenKleins.Patcher</RootNamespace>
+	</PropertyGroup>
+
+	<PropertyGroup>
+		<NoWarn>$(NoWarn);CS8981</NoWarn>
+		<SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
+	</PropertyGroup>
+
+	<PropertyGroup>
+		<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+		<MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
+		<ReferenceGameDir Condition="'$(ReferenceGameDir)' == ''">$(OPENKLEINS_REFERENCE_GAME)</ReferenceGameDir>
+	</PropertyGroup>
+
+	<PropertyGroup>
+		<MelonLoaderDir Condition="'$(MelonLoaderDir)' == ''">$(MELON_LOADER_REFERENCE)</MelonLoaderDir>
+		<AndroidInteropDir Condition="'$(AndroidInteropDir)' == ''">$(OPENKLEINS_ANDROID_INTEROP)</AndroidInteropDir>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\OpenKleins.Client\OpenKleins.Client.csproj" />
+		<ProjectReference Include="..\OpenKleins.Server\OpenKleins.Server.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="..\OpenKleins.Patcher\lua\**\*.lua" Link="lua\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- 与 BepInEx 共用同一份补丁源码 -->
+		<Compile Include="..\OpenKleins.Patcher\Patches\**\*.cs"
+		         Link="Patches\%(RecursiveDir)%(Filename)%(Extension)" />
+
+		<!-- 排除 BepInEx 专用实现 -->
+		<Compile Include="..\OpenKleins.Patcher\Modules\**\*.cs"
+		         Exclude="..\OpenKleins.Patcher\Modules\PluginLog.cs;..\OpenKleins.Patcher\Modules\MainThreadDispatcher.cs"
+		         Link="Modules\%(RecursiveDir)%(Filename)%(Extension)" />
+
+		<!-- 加载器无关的运行时 -->
+		<Compile Include="..\OpenKleins.Patcher\PatcherRuntime.cs" Link="PatcherRuntime.cs" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Reference Include="Assembly-CSharp">
+			<HintPath>$(AndroidInteropDir)\Assembly-CSharp.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="Il2Cppmscorlib">
+			<HintPath>$(AndroidInteropDir)\Il2Cppmscorlib.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="Il2CppSystem">
+			<HintPath>$(AndroidInteropDir)\Il2CppSystem.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="UnityEngine.CoreModule">
+			<HintPath>$(AndroidInteropDir)\UnityEngine.CoreModule.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="UnityEngine.UI">
+			<HintPath>$(AndroidInteropDir)\UnityEngine.UI.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="Il2CppBestHTTP">
+			<HintPath>$(AndroidInteropDir)\Il2CppBestHTTP.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+
+		<Reference Include="MelonLoader">
+			<HintPath>$(MelonLoaderDir)\MelonLoader.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="0Harmony">
+			<HintPath>$(MelonLoaderDir)\0Harmony.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="Il2CppInterop.Runtime">
+			<HintPath>$(MelonLoaderDir)\Il2CppInterop.Runtime.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="Il2CppInterop.Common">
+			<HintPath>$(MelonLoaderDir)\Il2CppInterop.Common.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+	</ItemGroup>
+
+</Project>

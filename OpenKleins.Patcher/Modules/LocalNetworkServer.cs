@@ -1,3 +1,5 @@
+using System.IO.Compression;
+
 namespace OpenKleins.Patcher.Modules
 {
     /// <summary>
@@ -14,7 +16,10 @@ namespace OpenKleins.Patcher.Modules
         public LocalNetworkServer(IPatcherLog log)
         {
             this.log = log;
+            Log = log;
         }
+
+        internal static IPatcherLog? Log { get; private set; }
 
         public void Start()
         {
@@ -250,17 +255,23 @@ namespace OpenKleins.Patcher.Modules
             if (path.IndexOf("baseapi/v1/update", StringComparison.Ordinal) >= 0
                 || path.IndexOf("baseapi/v1/getResVer", StringComparison.Ordinal) >= 0)
             {
-                return "{\"code\":0,\"msg\":\"ok\",\"data\":{"
-                    + "\"updateType\":\"res\",\"updateList\":[],"
-                    + "\"resUrl\":\"http://127.0.0.1:10300/res/\",\"bin\":\"\"}}";
+                return GetUpdateDescription();
             }
 
             if (path.IndexOf("acc/api/acc/v1/thirdLogin", StringComparison.Ordinal) >= 0
-                || path.IndexOf("acc/api/acc/v1/login", StringComparison.Ordinal) >= 0)
+                || path.IndexOf("acc/api/acc/v1/login", StringComparison.Ordinal) >= 0
+                || path.IndexOf("acc/api/acc/v1/devicelogin", StringComparison.Ordinal) >= 0)
             {
                 return "{\"code\":0,\"msg\":\"ok\",\"data\":{"
                     + "\"userId\":20210204,\"token\":\"openkleins\","
                     + "\"logOffTime\":0,\"isVirtual\":0,\"index\":0}}";
+            }
+
+            if (path.IndexOf("idcard/v1/query", StringComparison.Ordinal) >= 0)
+            {
+                return "{\"code\":0,\"msg\":\"ok\",\"data\":{"
+                    + "\"status\":0,\"age\":18,\"birthDay\":\"2000-01-01\","
+                    + "\"pi\":0,\"idNum\":\"110101200001010000\"}}";
             }
 
             if (path.IndexOf("notice/api/notice/v1/getMaintainNotice", StringComparison.Ordinal) >= 0)
@@ -274,6 +285,105 @@ namespace OpenKleins.Patcher.Modules
             }
 
             return "{\"code\":0,\"msg\":\"ok\",\"data\":{}}";
+        }
+
+        /// <summary>
+        /// 返回游戏自带的资源描述文件
+        /// </summary>
+        private static string? updateDescription;
+
+        internal static string GetUpdateDescription()
+        {
+            if (updateDescription != null)
+            {
+                return updateDescription;
+            }
+
+            // Windows / Linux
+            if (Application.platform != RuntimePlatform.Android)
+            {
+                updateDescription = "{\"code\":0,\"msg\":\"ok\",\"data\":{"
+                    + "\"updateType\":\"res\",\"updateList\":[],"
+                    + "\"resUrl\":\"http://127.0.0.1:10300/res/\",\"bin\":\"\"}}";
+                return updateDescription;
+            }
+
+            // Android
+            var path = Path.Combine(Application.persistentDataPath, "File_res", "DescriptionFile.json");
+            if (File.Exists(path))
+            {
+                try
+                {
+                    var text = File.ReadAllText(path);
+                    if (!string.IsNullOrWhiteSpace(text))
+                    {
+                        updateDescription = WrapUpdateManifest(text);
+                        return updateDescription;
+                    }
+
+                    Log?.Warn($"[LocalServer] DescriptionFile.json is empty: {LogFields.Quote(path)}.");
+                }
+                catch (Exception ex)
+                {
+                    Log?.Warn($"[LocalServer] read DescriptionFile.json failed: {LogFields.Quote(path)} {LogFields.Err(ex)}.");
+                }
+            }
+            else
+            {
+                Log?.Warn($"[LocalServer] DescriptionFile.json missing: {LogFields.Quote(path)}.");
+            }
+
+            try
+            {
+                var apk = Application.dataPath;
+                if (File.Exists(apk))
+                {
+                    using var stream = File.OpenRead(apk);
+                    using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+                    var entry = archive.GetEntry("assets/DescriptionFile.json");
+                    if (entry != null)
+                    {
+                        using var reader = new StreamReader(entry.Open());
+                        var text = reader.ReadToEnd();
+                        if (!string.IsNullOrWhiteSpace(text))
+                        {
+                            updateDescription = WrapUpdateManifest(text);
+                            return updateDescription;
+                        }
+
+                        Log?.Warn("[LocalServer] APK DescriptionFile.json is empty.");
+                    }
+                    else
+                    {
+                        Log?.Warn("[LocalServer] APK DescriptionFile.json entry missing.");
+                    }
+                }
+                else
+                {
+                    Log?.Warn($"[LocalServer] APK path missing: {LogFields.Quote(apk)}.");
+                }
+            }
+            catch (Exception ex)
+            {
+                Log?.Warn($"[LocalServer] read APK DescriptionFile.json failed: {LogFields.Err(ex)}.");
+            }
+
+            Log?.Error("[LocalServer] Android DescriptionFile.json unavailable; cannot serve update description.");
+            return "{\"code\":500,\"msg\":\"DescriptionFile.json not found\",\"data\":null}";
+        }
+
+        /// <summary>
+        /// 将 Android 的原始 DescriptionFile.json 包装成平台接口统一的 code/msg/data 响应
+        /// </summary>
+        private static string WrapUpdateManifest(string manifest)
+        {
+            var trimmed = manifest.TrimStart();
+            if (trimmed.StartsWith("{\"code\"", StringComparison.Ordinal))
+            {
+                return manifest;
+            }
+
+            return "{\"code\":0,\"msg\":\"ok\",\"data\":" + manifest + "}";
         }
 
         internal static string BuildPlatformConfig()

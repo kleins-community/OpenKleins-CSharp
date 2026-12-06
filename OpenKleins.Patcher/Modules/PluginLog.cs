@@ -2,17 +2,6 @@ using BepInEx.Logging;
 
 namespace OpenKleins.Patcher.Modules
 {
-    internal interface IPatcherLog
-    {
-        void Debug(string message);
-
-        void Info(string message);
-
-        void Warn(string message);
-
-        void Error(string message, Exception? exception = null);
-    }
-
     internal sealed class PluginLog : IPatcherLog
     {
         private readonly ManualLogSource source;
@@ -40,19 +29,6 @@ namespace OpenKleins.Patcher.Modules
         public void Error(string message, Exception? exception = null)
         {
             source.LogError(exception == null ? message : message + Environment.NewLine + exception);
-        }
-    }
-
-    internal static class LogFields
-    {
-        public static string Quote(string? value)
-        {
-            return "\"" + (value ?? "<null>") + "\"";
-        }
-
-        public static string Err(Exception exception)
-        {
-            return exception.Message;
         }
     }
 }
