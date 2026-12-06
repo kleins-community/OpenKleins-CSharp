@@ -13,6 +13,11 @@
 	</PropertyGroup>
 
 	<PropertyGroup>
+		<NoWarn>$(NoWarn);CS8981</NoWarn>
+		<SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
+	</PropertyGroup>
+
+	<PropertyGroup>
 		<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
 		<MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
 		<ReferenceGameDir Condition="'$(ReferenceGameDir)' == ''">$(OPENKLEINS_REFERENCE_GAME)</ReferenceGameDir>
@@ -25,6 +30,7 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\OpenKleins.Client\OpenKleins.Client.csproj" />
+		<ProjectReference Include="..\OpenKleins.Server\OpenKleins.Server.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

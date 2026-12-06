@@ -9,6 +9,7 @@ namespace OpenKleins.Patcher
     public sealed class MelonPlugin : MelonMod
     {
         private PatcherRuntime? runtime;
+        private ServerLauncher? server;
 
         public override void OnInitializeMelon()
         {
@@ -21,6 +22,17 @@ namespace OpenKleins.Patcher
             var version = typeof(MelonPlugin).Assembly.GetName().Version?.ToString(4) ?? "0.0.0.0";
             log.Info($"[Core] Plugin version: {version}, Server: {host.Value}:{port.Value}");
 
+            // 先启动服务端
+            try
+            {
+                server = new ServerLauncher();
+                server.Start(port.Value);
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Error($"[Server] start failed: {ex}");
+            }
+
             runtime = new PatcherRuntime(log, host.Value, port.Value);
             runtime.Start();
         }
@@ -28,6 +40,7 @@ namespace OpenKleins.Patcher
         public override void OnDeinitializeMelon()
         {
             runtime?.Stop();
+            server?.Stop();
         }
     }
 }
