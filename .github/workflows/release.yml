@@ -46,11 +46,34 @@ jobs:
       contents: write
 
     steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
       - name: Download packages
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: packages
           path: artifacts
+
+      - name: Install git-cliff
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/git-cliff
+          gh release download v2.14.2 \
+            --repo orhun/git-cliff \
+            --pattern 'git-cliff-*-x86_64-unknown-linux-gnu.tar.gz' \
+            --dir /tmp/git-cliff
+          tar -xzf /tmp/git-cliff/*.tar.gz -C /tmp/git-cliff
+          find /tmp/git-cliff -name git-cliff -type f -exec install -m 755 {} /usr/local/bin/git-cliff \;
+          git-cliff --version
+
+      - name: Generate release notes
+        run: |
+          git-cliff --config .github/cliff.toml --latest --strip header -o release-notes.md
+          test -s release-notes.md
 
       - name: Create release
         env:
@@ -61,7 +84,7 @@ jobs:
           args=(
             release create "$TAG_NAME"
             --title "OpenKleins-CSharp $TAG_NAME"
-            --generate-notes
+            --notes-file release-notes.md
             --verify-tag
           )
           if [[ "$TAG_NAME" == *-* ]]; then
