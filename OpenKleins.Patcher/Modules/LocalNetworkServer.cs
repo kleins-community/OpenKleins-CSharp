@@ -16,10 +16,7 @@ namespace OpenKleins.Patcher.Modules
         public LocalNetworkServer(IPatcherLog log)
         {
             this.log = log;
-            Log = log;
         }
-
-        internal static IPatcherLog? Log { get; private set; }
 
         public void Start()
         {
@@ -245,7 +242,7 @@ namespace OpenKleins.Patcher.Modules
             return query >= 0 ? path.Substring(0, query) : path;
         }
 
-        internal static string BuildResponse(string path)
+        internal string BuildResponse(string path)
         {
             if (path.IndexOf("baseapi/v1/config", StringComparison.Ordinal) >= 0)
             {
@@ -290,9 +287,9 @@ namespace OpenKleins.Patcher.Modules
         /// <summary>
         /// 返回游戏自带的资源描述文件
         /// </summary>
-        private static string? updateDescription;
+        private string? updateDescription;
 
-        internal static string GetUpdateDescription()
+        private string GetUpdateDescription()
         {
             if (updateDescription != null)
             {
@@ -321,16 +318,16 @@ namespace OpenKleins.Patcher.Modules
                         return updateDescription;
                     }
 
-                    Log?.Warn($"[LocalServer] DescriptionFile.json is empty: {LogFields.Quote(path)}.");
+                    log.Warn($"[LocalServer] DescriptionFile.json is empty: {LogFields.Quote(path)}.");
                 }
                 catch (Exception ex)
                 {
-                    Log?.Warn($"[LocalServer] read DescriptionFile.json failed: {LogFields.Quote(path)} {LogFields.Err(ex)}.");
+                    log.Warn($"[LocalServer] read DescriptionFile.json failed: {LogFields.Quote(path)} {LogFields.Err(ex)}.");
                 }
             }
             else
             {
-                Log?.Warn($"[LocalServer] DescriptionFile.json missing: {LogFields.Quote(path)}.");
+                log.Warn($"[LocalServer] DescriptionFile.json missing: {LogFields.Quote(path)}.");
             }
 
             try
@@ -351,24 +348,24 @@ namespace OpenKleins.Patcher.Modules
                             return updateDescription;
                         }
 
-                        Log?.Warn("[LocalServer] APK DescriptionFile.json is empty.");
+                        log.Warn("[LocalServer] APK DescriptionFile.json is empty.");
                     }
                     else
                     {
-                        Log?.Warn("[LocalServer] APK DescriptionFile.json entry missing.");
+                        log.Warn("[LocalServer] APK DescriptionFile.json entry missing.");
                     }
                 }
                 else
                 {
-                    Log?.Warn($"[LocalServer] APK path missing: {LogFields.Quote(apk)}.");
+                    log.Warn($"[LocalServer] APK path missing: {LogFields.Quote(apk)}.");
                 }
             }
             catch (Exception ex)
             {
-                Log?.Warn($"[LocalServer] read APK DescriptionFile.json failed: {LogFields.Err(ex)}.");
+                log.Warn($"[LocalServer] read APK DescriptionFile.json failed: {LogFields.Err(ex)}.");
             }
 
-            Log?.Error("[LocalServer] Android DescriptionFile.json unavailable; cannot serve update description.");
+            log.Error("[LocalServer] Android DescriptionFile.json unavailable; cannot serve update description.");
             return "{\"code\":500,\"msg\":\"DescriptionFile.json not found\",\"data\":null}";
         }
 

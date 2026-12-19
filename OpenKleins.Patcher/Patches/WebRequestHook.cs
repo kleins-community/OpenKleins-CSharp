@@ -10,7 +10,23 @@ namespace OpenKleins.Patcher.Hijack
     [HarmonyPatch]
     internal static class WebRequestHook
     {
-        public static IPatcherLog? Log { get; set; }
+        private static readonly PatchSlot<LocalNetworkServer> responses = new();
+        private static readonly PatchSlot<IPatcherLog> logger = new();
+
+        internal static IDisposable Bind(LocalNetworkServer responseSource, IPatcherLog log)
+        {
+            var responseBinding = responses.Bind(responseSource);
+            try
+            {
+                var logBinding = logger.Bind(log);
+                return PatchBinding.Combine(responseBinding, logBinding);
+            }
+            catch
+            {
+                responseBinding.Dispose();
+                throw;
+            }
+        }
 
         [HarmonyPatch(typeof(WebRequests), "PostCallWithSignAsync", new Type[]
         {
@@ -28,7 +44,7 @@ namespace OpenKleins.Patcher.Hijack
                 return true;
             }
 
-            Log?.Debug($"[Hooks] web intercepted url: {LogFields.Quote(url)}");
+            logger.Value?.Debug($"[Hooks] web intercepted url: {LogFields.Quote(url)}");
             done?.Invoke(3, 200, body);
             return false;
         }
@@ -48,42 +64,48 @@ namespace OpenKleins.Patcher.Hijack
                 return true;
             }
 
-            Log?.Debug($"[Hooks] web intercepted url: {LogFields.Quote(url)}");
+            logger.Value?.Debug($"[Hooks] web intercepted url: {LogFields.Quote(url)}");
             done?.Invoke(3, 200, body);
             return false;
         }
 
         private static string? Select(string url)
         {
+            var source = responses.Value;
+            if (source == null)
+            {
+                return null;
+            }
+
             if (url.IndexOf("baseapi/v1/config", StringComparison.Ordinal) >= 0)
             {
-                return LocalNetworkServer.BuildResponse("baseapi/v1/config");
+                return source.BuildResponse("baseapi/v1/config");
             }
 
             if (url.IndexOf("baseapi/v1/update", StringComparison.Ordinal) >= 0
                 || url.IndexOf("baseapi/v1/getResVer", StringComparison.Ordinal) >= 0)
             {
-                return LocalNetworkServer.BuildResponse("baseapi/v1/update");
+                return source.BuildResponse("baseapi/v1/update");
             }
 
             if (url.IndexOf("acc/api/acc/v1/login", StringComparison.Ordinal) >= 0)
             {
-                return LocalNetworkServer.BuildResponse("acc/api/acc/v1/login");
+                return source.BuildResponse("acc/api/acc/v1/login");
             }
 
             if (url.IndexOf("/acc/api/acc/v1/thirdLogin", StringComparison.Ordinal) >= 0)
             {
-                return LocalNetworkServer.BuildResponse("/acc/api/acc/v1/thirdLogin");
+                return source.BuildResponse("/acc/api/acc/v1/thirdLogin");
             }
 
             if (url.IndexOf("notice/api/notice/v1/getMaintainNotice", StringComparison.Ordinal) >= 0)
             {
-                return LocalNetworkServer.BuildResponse("notice/api/notice/v1/getMaintainNotice");
+                return source.BuildResponse("notice/api/notice/v1/getMaintainNotice");
             }
 
             if (url.IndexOf("notice/api/notice/v1/getGeneralNotice", StringComparison.Ordinal) >= 0)
             {
-                return LocalNetworkServer.BuildResponse("notice/api/notice/v1/getGeneralNotice");
+                return source.BuildResponse("notice/api/notice/v1/getGeneralNotice");
             }
 
             return null;

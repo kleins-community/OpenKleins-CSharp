@@ -1,6 +1,5 @@
 using HarmonyLib;
 using Il2CppInterop.Runtime;
-using OpenKleins.Patcher.Hijack;
 using OpenKleins.Patcher.Modules;
 using UnityEngine;
 
@@ -23,6 +22,7 @@ namespace OpenKleins.Patcher
         private ConfigExporter? configExporter;
         private LuaPatchLoader? luaPatches;
         private HarmonyLib.Harmony? harmony;
+        private List<IDisposable>? patchBindings;
         private Application.LogCallback? unityLog;
         private Thread? refresher;
         private volatile bool running;
@@ -39,8 +39,13 @@ namespace OpenKleins.Patcher
             this.port = port;
         }
 
-        public void Start()
+        public void Start(Func<IPatcherLog, GameBridge, LocalNetworkServer, IEnumerable<IDisposable>> bindPatches)
         {
+            if (bindPatches == null)
+            {
+                throw new ArgumentNullException(nameof(bindPatches));
+            }
+
             local = new LocalNetworkServer(log);
             local.Start();
             ForcePlatformUrl();
@@ -59,14 +64,35 @@ namespace OpenKleins.Patcher
                 luaPatches?.ApplyRuntimePatches();
                 configExporter?.Start();
             };
-            BusinessSendHook.Bridge = bridge;
-            WebRequestHook.Log = log;
+
+            try
+            {
+                patchBindings = new List<IDisposable>();
+                foreach (var binding in bindPatches(log, bridge, local))
+                {
+                    if (binding != null)
+                    {
+                        patchBindings.Add(binding);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                log.Error("[Hooks] bind failed.", ex);
+                CleanupAfterStartFailure();
+                return;
+            }
 
             AppDomain.CurrentDomain.FirstChanceException += OnFirstChance;
             unityLog = DelegateSupport.ConvertDelegate<Application.LogCallback>(new Action<string, string, LogType>(OnUnityLog));
             Application.add_logMessageReceived(unityLog);
             running = true;
-            InstallHooks();
+            if (!InstallHooks())
+            {
+                CleanupAfterStartFailure();
+                return;
+            }
+
             refresher = new Thread(RefreshLoop)
             {
                 IsBackground = true,
@@ -88,13 +114,17 @@ namespace OpenKleins.Patcher
             {
             }
 
-            AppDomain.CurrentDomain.FirstChanceException -= OnFirstChance;
-            if (unityLog != null)
+            DetachLogging();
+            try
             {
-                Application.remove_logMessageReceived(unityLog);
+                if (harmony != null) PatchRegistry.Uninstall(harmony, log);
             }
-            if (harmony != null) PatchRegistry.Uninstall(harmony, log);
-            BusinessSendHook.Bridge = null;
+            catch (Exception ex)
+            {
+                log.Warn($"[Hooks] uninstall failed: {LogFields.Err(ex)}.");
+            }
+
+            DisposePatchBindings();
             bridge?.Dispose();
             local?.Dispose();
             MainThreadDispatcher.Stop();
@@ -149,7 +179,7 @@ namespace OpenKleins.Patcher
             }
         }
 
-        private void InstallHooks()
+        private bool InstallHooks()
         {
             try
             {
@@ -160,14 +190,65 @@ namespace OpenKleins.Patcher
                 if (results.Any(r => r.Critical && !r.Ok))
                 {
                     log.Error("[Hooks] critical patch failed, plugin disabled.");
-                    running = false;
-                    bridge?.Dispose();
-                    local?.Dispose();
+                    return false;
                 }
+
+                return true;
             }
             catch (Exception ex)
             {
                 log.Error("[Hooks] install failed: ", ex);
+                return false;
+            }
+        }
+
+        private void CleanupAfterStartFailure()
+        {
+            running = false;
+            DetachLogging();
+            try
+            {
+                if (harmony != null) PatchRegistry.Uninstall(harmony, log);
+            }
+            catch (Exception ex)
+            {
+                log.Warn($"[Hooks] uninstall failed: {LogFields.Err(ex)}.");
+            }
+
+            DisposePatchBindings();
+            bridge?.Dispose();
+            local?.Dispose();
+        }
+
+        private void DetachLogging()
+        {
+            AppDomain.CurrentDomain.FirstChanceException -= OnFirstChance;
+            if (unityLog != null)
+            {
+                Application.remove_logMessageReceived(unityLog);
+                unityLog = null;
+            }
+        }
+
+        private void DisposePatchBindings()
+        {
+            var bindings = patchBindings;
+            patchBindings = null;
+            if (bindings == null)
+            {
+                return;
+            }
+
+            for (var i = bindings.Count - 1; i >= 0; i--)
+            {
+                try
+                {
+                    bindings[i].Dispose();
+                }
+                catch (Exception ex)
+                {
+                    log.Warn($"[Hooks] unbind failed: {LogFields.Err(ex)}.");
+                }
             }
         }
 

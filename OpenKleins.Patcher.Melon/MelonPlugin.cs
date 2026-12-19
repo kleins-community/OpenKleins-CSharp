@@ -1,4 +1,5 @@
 using MelonLoader;
+using OpenKleins.Patcher.Hijack;
 using OpenKleins.Patcher.Modules;
 
 [assembly: MelonInfo(typeof(OpenKleins.Patcher.MelonPlugin), "OpenKleins.Patcher", "0.2.0", "OpenKleins")]
@@ -50,7 +51,11 @@ namespace OpenKleins.Patcher
                             }
 
                             runtime = new PatcherRuntime(log, host.Value, port.Value);
-                            runtime.Start();
+                            runtime.Start((patchLog, bridge, local) => new IDisposable[]
+                            {
+                                BusinessSendHook.Bind(bridge),
+                                WebRequestHook.Bind(local, patchLog)
+                            });
                         }))
                     {
                         log.Error("[Server] failed to schedule patcher runtime on the main thread.");

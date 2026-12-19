@@ -19,7 +19,12 @@ namespace OpenKleins.Patcher.Hijack
     })]
     internal static class BusinessSendHook
     {
-        public static GameBridge? Bridge { get; set; }
+        private static readonly PatchSlot<GameBridge> commands = new();
+
+        internal static IDisposable Bind(GameBridge value)
+        {
+            return commands.Bind(value);
+        }
 
         private static bool Prefix(
             int chnlID,
@@ -30,7 +35,7 @@ namespace OpenKleins.Patcher.Hijack
             uint seqIdIndex,
             ref uint __result)
         {
-            var bridge = Bridge;
+            var bridge = commands.Value;
             if (bridge == null)
             {
                 __result = seqIdIndex == 0 ? 1u : seqIdIndex;

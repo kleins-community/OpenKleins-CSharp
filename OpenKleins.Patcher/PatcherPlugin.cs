@@ -1,3 +1,4 @@
+using OpenKleins.Patcher.Hijack;
 using OpenKleins.Patcher.Modules;
 using System.Runtime.InteropServices;
 
@@ -24,7 +25,11 @@ namespace OpenKleins.Patcher
             log.Info($"[Core] Plugin version: {version}, Server: {host.Value}:{port.Value}, ConsoleUtf8: {consoleUtf8.Value}");
 
             runtime = new PatcherRuntime(log, host.Value, port.Value);
-            runtime.Start();
+            runtime.Start((patchLog, bridge, local) => new IDisposable[]
+            {
+                BusinessSendHook.Bind(bridge),
+                WebRequestHook.Bind(local, patchLog),
+            });
         }
 
         public override bool Unload()
