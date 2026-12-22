@@ -174,6 +174,7 @@ namespace OpenKleins.Server.Service
 
             imported.Channel = Channel;
             Apply(imported);
+            Log.Print("config snapshot imported, tables=" + tables.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " build=" + snapshot.GameBuild);
             var bytes = MessagePackSerializer.Serialize(snapshot, MessagePackResolver.Options);
             var directory = Path.GetDirectoryName(configPath);
             if (!string.IsNullOrEmpty(directory))

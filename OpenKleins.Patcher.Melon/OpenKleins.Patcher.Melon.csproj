@@ -44,7 +44,7 @@
 
 		<!-- 排除 BepInEx 专用实现 -->
 		<Compile Include="..\OpenKleins.Patcher\Modules\**\*.cs"
-		         Exclude="..\OpenKleins.Patcher\Modules\PluginLog.cs;..\OpenKleins.Patcher\Modules\MainThreadDispatcher.cs"
+		         Exclude="..\OpenKleins.Patcher\Modules\PluginLog.cs;..\OpenKleins.Patcher\Modules\MainThreadDispatcher.cs;..\OpenKleins.Patcher\Modules\ConfigSnapshotReader.cs"
 		         Link="Modules\%(RecursiveDir)%(Filename)%(Extension)" />
 
 		<!-- 加载器无关的运行时 -->
