@@ -15,6 +15,7 @@ namespace OpenKleins.Patcher.Modules
         {
             this.log = log;
 
+            AndroidPlatformEnvironment.Initialize(log);
             ResourcesResponser.Initialize(log);
         }
 
