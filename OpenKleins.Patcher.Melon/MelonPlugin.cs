@@ -2,7 +2,7 @@ using MelonLoader;
 using OpenKleins.Patcher.Hijack;
 using OpenKleins.Patcher.Modules;
 
-[assembly: MelonInfo(typeof(OpenKleins.Patcher.MelonPlugin), "OpenKleins.Patcher", "0.2.0", "OpenKleins")]
+[assembly: MelonInfo(typeof(OpenKleins.Patcher.MelonPlugin), "OpenKleins.Patcher", OpenKleins.Patcher.PluginVersion.Value, "OpenKleins")]
 [assembly: MelonGame("bingkolo", "环行旅舍")]
 
 namespace OpenKleins.Patcher

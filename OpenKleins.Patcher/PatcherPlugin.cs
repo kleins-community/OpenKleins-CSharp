@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace OpenKleins.Patcher
 {
-    [BepInPlugin("openkleins.patcher", "OpenKleins.Patcher", "0.2.0")]
+    [BepInPlugin("openkleins.patcher", "OpenKleins.Patcher", PluginVersion.Value)]
     public sealed class PatcherPlugin : BasePlugin
     {
         private ConfigEntry<string> host = null!;

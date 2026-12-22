@@ -1,0 +1,29 @@
+<Project>
+	<PropertyGroup>
+		<OpenKleinsPluginVersionFile>$(IntermediateOutputPath)OpenKleins.PluginVersion.g.cs</OpenKleinsPluginVersionFile>
+	</PropertyGroup>
+
+	<ItemGroup Condition="'$(MSBuildProjectName)' == 'OpenKleins.Patcher' Or '$(MSBuildProjectName)' == 'OpenKleins.Patcher.Melon'">
+		<Compile Include="$(OpenKleinsPluginVersionFile)" />
+	</ItemGroup>
+
+	<Target Name="OpenKleinsGeneratePluginVersion"
+	        BeforeTargets="BeforeCompile"
+	        Condition="'$(MSBuildProjectName)' == 'OpenKleins.Patcher' Or '$(MSBuildProjectName)' == 'OpenKleins.Patcher.Melon'">
+		<MakeDir Directories="$(IntermediateOutputPath)" />
+		<ItemGroup>
+			<_OpenKleinsPluginVersionLines Include="// &lt;auto-generated/&gt;" />
+			<_OpenKleinsPluginVersionLines Include="namespace OpenKleins.Patcher" />
+			<_OpenKleinsPluginVersionLines Include="{" />
+			<_OpenKleinsPluginVersionLines Include="    internal static class PluginVersion" />
+			<_OpenKleinsPluginVersionLines Include="    {" />
+			<_OpenKleinsPluginVersionLines Include="        internal const string Value = &quot;$(Version)&quot;%3B" />
+			<_OpenKleinsPluginVersionLines Include="    }" />
+			<_OpenKleinsPluginVersionLines Include="}" />
+		</ItemGroup>
+		<WriteLinesToFile File="$(OpenKleinsPluginVersionFile)"
+		                  Lines="@(_OpenKleinsPluginVersionLines)"
+		                  Overwrite="true"
+		                  WriteOnlyWhenDifferent="true" />
+	</Target>
+</Project>
