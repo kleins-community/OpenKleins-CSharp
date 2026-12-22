@@ -25,9 +25,16 @@ namespace OpenKleins.Server.Model.Configuration.Providers
             var allowed = new HashSet<uint>();
             // 75 是抽卡券，卡池界面需要从商店数据里读取它的数量
             allowed.Add(75);
+            var nonStackable = new HashSet<uint>();
             var rows = context.Resources.GetRows("dataconfig_itembase");
             for (var i = 0; i < rows.Length; i++)
             {
+                var id = rows[i].GetLong("id", 0);
+                if (id > 0 && id <= uint.MaxValue && rows[i].GetInt("is_stack", 1) != 1)
+                {
+                    nonStackable.Add((uint)id);
+                }
+
                 var type = rows[i].GetInt("type", 0);
                 var useWay = rows[i].GetInt("use_way", 0);
                 var isUpgradeMaterial = (type == 2 && useWay == 1) || (type == 3 && useWay == 3);
@@ -36,7 +43,6 @@ namespace OpenKleins.Server.Model.Configuration.Providers
                     continue;
                 }
 
-                var id = rows[i].GetLong("id", 0);
                 if (id > 0 && id <= uint.MaxValue)
                 {
                     allowed.Add((uint)id);
@@ -51,10 +57,16 @@ namespace OpenKleins.Server.Model.Configuration.Providers
                     continue;
                 }
 
+                var count = (uint)Math.Max(0, context.Save.Items[i].Count);
+                if (nonStackable.Contains(context.Save.Items[i].Id) && count > 1)
+                {
+                    count = 1;
+                }
+
                 items.Add(new StoreItemSummary
                 {
                     Id = context.Save.Items[i].Id,
-                    Count = (uint)Math.Max(0, context.Save.Items[i].Count)
+                    Count = count
                 });
             }
 
@@ -81,12 +93,13 @@ namespace OpenKleins.Server.Model.Configuration.Providers
                 }
 
                 var itemId = (uint)id;
+                var count = rows[i].GetInt("is_stack", 1) == 1 ? 999999 : 1;
                 var found = false;
                 for (var n = 0; n < items.Count; n++)
                 {
                     if (items[n].Id == itemId)
                     {
-                        items[n].Count = 999999;
+                        items[n].Count = count;
                         found = true;
                         break;
                     }
@@ -94,7 +107,7 @@ namespace OpenKleins.Server.Model.Configuration.Providers
 
                 if (!found)
                 {
-                    items.Add(new InventoryItem { Id = itemId, Count = 999999 });
+                    items.Add(new InventoryItem { Id = itemId, Count = count });
                 }
             }
 
