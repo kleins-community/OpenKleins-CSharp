@@ -22,8 +22,9 @@ namespace OpenKleins.Patcher.Modules
         private NetworkClient? link;
         private Thread? worker;
         private long nextLeaseId;
+        private readonly object handshakeLock = new();
         private volatile bool running;
-        private volatile bool handshakeDone;
+        private bool handshakeDone;
         private volatile bool serverConfigReady;
         private string serverConfigBuild = string.Empty;
 
@@ -195,25 +196,28 @@ namespace OpenKleins.Patcher.Modules
         /// </summary>
         private void EnsureHandshake(NetworkClient current)
         {
-            if (handshakeDone)
+            lock (handshakeLock)
             {
-                return;
-            }
+                if (handshakeDone)
+                {
+                    return;
+                }
 
-            handshakeDone = true;
-            try
-            {
-                current.GameBuild = GameBuild.Resolve();
-                var watch = System.Diagnostics.Stopwatch.StartNew();
-                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                var hello = current.EnsureHelloAsync(timeout.Token).GetAwaiter().GetResult();
-                serverConfigReady = hello.ConfigReady;
-                serverConfigBuild = hello.ConfigBuild;
-                log.Info($"[Bridge] handshake config-ready={hello.ConfigReady} build={LogFields.Quote(hello.ConfigBuild)} took={watch.ElapsedMilliseconds}ms.");
-            }
-            catch (Exception ex)
-            {
-                log.Warn($"[Bridge] handshake failed {LogFields.Err(ex)}.");
+                try
+                {
+                    current.GameBuild = GameBuild.Resolve();
+                    var watch = System.Diagnostics.Stopwatch.StartNew();
+                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    var hello = current.EnsureHelloAsync(timeout.Token).GetAwaiter().GetResult();
+                    serverConfigReady = hello.ConfigReady;
+                    serverConfigBuild = hello.ConfigBuild;
+                    handshakeDone = true;
+                    log.Info($"[Bridge] handshake config-ready={hello.ConfigReady} build={LogFields.Quote(hello.ConfigBuild)} took={watch.ElapsedMilliseconds}ms.");
+                }
+                catch (Exception ex)
+                {
+                    log.Warn($"[Bridge] handshake failed {LogFields.Err(ex)}.");
+                }
             }
         }
 
@@ -360,10 +364,13 @@ namespace OpenKleins.Patcher.Modules
                         disconnected.Set();
                     };
                     candidate.Connect(host, port, ConnectTimeoutMs);
-                    link = candidate;
-                    handshakeDone = false;
-                    serverConfigReady = false;
-                    serverConfigBuild = string.Empty;
+                    lock (handshakeLock)
+                    {
+                        link = candidate;
+                        handshakeDone = false;
+                        serverConfigReady = false;
+                        serverConfigBuild = string.Empty;
+                    }
                     reconnectRequested.Reset();
                     ready.Set();
                     log.Info($"[Bridge] connected host: {host}:{port} (attempts={attempts + 1}).");
