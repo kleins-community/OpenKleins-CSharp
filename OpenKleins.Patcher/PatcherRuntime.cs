@@ -56,8 +56,9 @@ namespace OpenKleins.Patcher
             configExporter = new ConfigExporter(bridge, luaPatches, log);
             bridge.BeforeLogin = () =>
             {
+                var exported = configExporter?.ExportBeforeLogin() ?? false;
                 luaPatches?.ApplyRuntimePatches();
-                return configExporter?.ExportBeforeLogin() ?? false;
+                return exported;
             };
             bridge.LoginHandled = () =>
             {
