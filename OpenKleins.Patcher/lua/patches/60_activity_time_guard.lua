@@ -17,6 +17,7 @@ return K.registerPatch({
         self:guard(activity, "GetLimitActivityTimInfo")
         self:guard(activity, "GetCurTurnLimitActivityTimInfo")
         self:guard(activity, "IsInLimitActivityTime")
+        self:guard(activity, "IsInBattlePassTime")
 
         return "applied"
     end
