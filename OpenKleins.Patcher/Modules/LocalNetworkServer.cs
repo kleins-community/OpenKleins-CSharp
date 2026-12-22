@@ -1,5 +1,3 @@
-using System.IO.Compression;
-
 namespace OpenKleins.Patcher.Modules
 {
     /// <summary>
@@ -16,6 +14,8 @@ namespace OpenKleins.Patcher.Modules
         public LocalNetworkServer(IPatcherLog log)
         {
             this.log = log;
+
+            ResourcesResponser.Initialize(log);
         }
 
         public void Start()
@@ -23,6 +23,8 @@ namespace OpenKleins.Patcher.Modules
             running = true;
             StartHttp();
             StartBusiness();
+
+            ResourcesResponser.EnsureStartup();
         }
 
         public void Dispose()
@@ -285,7 +287,7 @@ namespace OpenKleins.Patcher.Modules
         }
 
         /// <summary>
-        /// 返回游戏自带的资源描述文件
+        /// 返回平台更新接口响应
         /// </summary>
         private string? updateDescription;
 
@@ -296,93 +298,10 @@ namespace OpenKleins.Patcher.Modules
                 return updateDescription;
             }
 
-            // Windows / Linux
-            if (Application.platform != RuntimePlatform.Android)
-            {
-                updateDescription = "{\"code\":0,\"msg\":\"ok\",\"data\":{"
-                    + "\"updateType\":\"res\",\"updateList\":[],"
-                    + "\"resUrl\":\"http://127.0.0.1:10300/res/\",\"bin\":\"\"}}";
-                return updateDescription;
-            }
-
-            // Android
-            var path = Path.Combine(Application.persistentDataPath, "File_res", "DescriptionFile.json");
-            if (File.Exists(path))
-            {
-                try
-                {
-                    var text = File.ReadAllText(path);
-                    if (!string.IsNullOrWhiteSpace(text))
-                    {
-                        updateDescription = WrapUpdateManifest(text);
-                        return updateDescription;
-                    }
-
-                    log.Warn($"[LocalServer] DescriptionFile.json is empty: {LogFields.Quote(path)}.");
-                }
-                catch (Exception ex)
-                {
-                    log.Warn($"[LocalServer] read DescriptionFile.json failed: {LogFields.Quote(path)} {LogFields.Err(ex)}.");
-                }
-            }
-            else
-            {
-                log.Warn($"[LocalServer] DescriptionFile.json missing: {LogFields.Quote(path)}.");
-            }
-
-            try
-            {
-                var apk = Application.dataPath;
-                if (File.Exists(apk))
-                {
-                    using var stream = File.OpenRead(apk);
-                    using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
-                    var entry = archive.GetEntry("assets/DescriptionFile.json");
-                    if (entry != null)
-                    {
-                        using var reader = new StreamReader(entry.Open());
-                        var text = reader.ReadToEnd();
-                        if (!string.IsNullOrWhiteSpace(text))
-                        {
-                            updateDescription = WrapUpdateManifest(text);
-                            return updateDescription;
-                        }
-
-                        log.Warn("[LocalServer] APK DescriptionFile.json is empty.");
-                    }
-                    else
-                    {
-                        log.Warn("[LocalServer] APK DescriptionFile.json entry missing.");
-                    }
-                }
-                else
-                {
-                    log.Warn($"[LocalServer] APK path missing: {LogFields.Quote(apk)}.");
-                }
-            }
-            catch (Exception ex)
-            {
-                log.Warn($"[LocalServer] read APK DescriptionFile.json failed: {LogFields.Err(ex)}.");
-            }
-
-            log.Error("[LocalServer] Android DescriptionFile.json unavailable; cannot serve update description.");
-            return "{\"code\":500,\"msg\":\"DescriptionFile.json not found\",\"data\":null}";
+            AndroidPlatformEnvironment.EnsureLoginProfile();
+            updateDescription = ResourcesResponser.GetUpdateDescription();
+            return updateDescription;
         }
-
-        /// <summary>
-        /// 将 Android 的原始 DescriptionFile.json 包装成平台接口统一的 code/msg/data 响应
-        /// </summary>
-        private static string WrapUpdateManifest(string manifest)
-        {
-            var trimmed = manifest.TrimStart();
-            if (trimmed.StartsWith("{\"code\"", StringComparison.Ordinal))
-            {
-                return manifest;
-            }
-
-            return "{\"code\":0,\"msg\":\"ok\",\"data\":" + manifest + "}";
-        }
-
         internal static string BuildPlatformConfig()
         {
             return "{"
